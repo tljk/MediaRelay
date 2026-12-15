@@ -110,6 +110,57 @@ fn deletes_jellyfin_transcoding_fields_instead_of_emitting_null() {
 }
 
 #[test]
+fn preserves_emby_remote_strm_paths_and_rewrites_other_sources() {
+    for path in [
+        "https://www.youtube.com/watch?v=0YHJoexs5TU",
+        "https://media.example/video.mkv",
+        "http://media.example/video.mp4?token=abc",
+    ] {
+        let mut data = json!({"MediaSources": [{
+            "Id": "source",
+            "ItemId": "3491",
+            "Path": path,
+            "Container": "strm",
+            "SupportsDirectStream": false,
+            "SupportsDirectPlay": true
+        }]});
+        assert!(!media().rewrite_playback(&config(MediaKind::Emby), &request(), &mut data));
+        assert_eq!(data["MediaSources"][0]["Path"], path);
+        assert!(data["MediaSources"][0].get("DirectStreamUrl").is_none());
+        assert_eq!(data["MediaSources"][0]["SupportsDirectStream"], false);
+    }
+
+    let mut local_strm = json!({"MediaSources": [{
+        "Id": "source",
+        "ItemId": "3491",
+        "Path": "/media/video.strm",
+        "Container": "strm"
+    }]});
+    assert!(media().rewrite_playback(&config(MediaKind::Emby), &request(), &mut local_strm));
+    assert!(local_strm["MediaSources"][0].get("DirectStreamUrl").is_some());
+}
+
+#[test]
+fn rewrites_emby_strm_urls_that_match_configured_openlist_origin() {
+    let config = Config::from_document(
+        json!({
+            "emby": {"baseUrl": "http://upstream.test"},
+            "openlist": {"baseUrl": "http://openlist.test:5244"}
+        }),
+        0,
+    )
+    .unwrap();
+    let mut data = json!({"MediaSources": [{
+        "Id": "source",
+        "ItemId": "3491",
+        "Path": "http://openlist.test:5244/d/path/to/video.mkv",
+        "Container": "strm"
+    }]});
+    assert!(media().rewrite_playback(&config, &request(), &mut data));
+    assert!(data["MediaSources"][0].get("DirectStreamUrl").is_some());
+}
+
+#[test]
 fn skips_incompatible_shapes_without_inserting_defaults_or_losing_unknown_values() {
     for data in [
         json!(null),

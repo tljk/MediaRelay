@@ -307,6 +307,22 @@ impl Media {
             if !request.allowed(config, source, &self.logs) {
                 continue;
             }
+            // Direct links in STRM files should stay direct. Links hosted by
+            // Openlist itself still go through the path mapping/direct-link
+            // resolver, as they refer to storage paths rather than media URLs.
+            if config.kind == MediaKind::Emby
+                && string(source, "Container").eq_ignore_ascii_case("strm")
+                && url::Url::parse(string(source, "Path")).is_ok_and(|path_url| {
+                    matches!(path_url.scheme(), "http" | "https")
+                        && path_url.host_str().is_some()
+                        && !url::Url::parse(string(&config.document["openlist"], "baseUrl"))
+                            .is_ok_and(|openlist_url| {
+                                path_url.origin() == openlist_url.origin()
+                            })
+                })
+            {
+                continue;
+            }
             if config.flag("webDirectLocalFallback")
                 && request.is_emby_web()
                 && is_browser(request.ua())
