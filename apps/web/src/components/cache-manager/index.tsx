@@ -125,7 +125,7 @@ export const CacheManager = ({
               })
               .map((group) => {
                 const isExpanded = expandedPaths.has(group.path);
-                const decodedPath = decodeURIComponent(group.path);
+                const decodedPath = group.path;
 
                 return (
                   <div key={group.path} className={styles.Group}>
