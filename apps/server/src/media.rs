@@ -77,6 +77,10 @@ pub struct RequestInfo {
 }
 
 impl RequestInfo {
+    fn is_emby_web(&self) -> bool {
+        let client = header(&self.headers, "x-emby-client").trim().to_lowercase();
+        client == "emby web" || client == "emby-web" || client == "embyweb"
+    }
     pub fn monitoring(&self) -> bool {
         self.uri.path().starts_with("/mediarelay/api/logs")
     }
@@ -263,7 +267,7 @@ impl Media {
         request: &RequestInfo,
         data: &mut Value,
     ) -> bool {
-        if is_browser(request.ua()) && !config.flag("webDirect") {
+        if request.is_emby_web() && is_browser(request.ua()) && !config.flag("webDirect") {
             request.log(
                 &self.logs,
                 "info",
@@ -304,6 +308,7 @@ impl Media {
                 continue;
             }
             if config.flag("webDirectLocalFallback")
+                && request.is_emby_web()
                 && is_browser(request.ua())
                 && object
                     .get("MediaStreams")
